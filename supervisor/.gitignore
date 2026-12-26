@@ -1,0 +1,5 @@
+/supervisor
+/*.exe
+/*.db*
+/*.json
+!/config.example.json

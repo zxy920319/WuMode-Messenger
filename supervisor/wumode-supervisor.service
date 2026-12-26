@@ -1,0 +1,19 @@
+[Unit]
+Description=WuMode Supervisor
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=wumode-supervisor
+WorkingDirectory=/var/lib/wumode-supervisor
+LoadCredential=config.json:/etc/wumode-supervisor/config.json
+ExecStart=/usr/local/bin/supervisor %d/config.json
+Restart=on-failure
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

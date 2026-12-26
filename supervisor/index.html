@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WuMode Supervisor</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f8;color:#182433;font:15px/1.6 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+header{background:#101f2c;color:white}header>div,main{max-width:1120px;margin:auto;padding:0 28px}
+header>div,.line,summary,.badges{display:flex;align-items:center;gap:12px}
+header>div{height:68px;font-size:18px;font-weight:650}svg{width:30px}
+#clock{margin-left:auto;color:#bad3dc;font-size:13px;font-weight:400}
+main{padding-block:36px}.line{justify-content:space-between;flex-wrap:wrap}
+h1{font-size:29px;letter-spacing:-.7px;margin:0}h2{font-size:16px;margin:0}
+small,time,.desc{font-size:13px;color:#627181}.desc{margin:6px 0}
+.badges{flex-wrap:wrap;gap:8px}.badges span{background:white;border:1px solid #dfe4ea;padding:5px 10px;border-radius:7px}
+.grid{display:grid;grid-template-columns:1.75fr 1fr;gap:22px;margin-top:24px;align-items:start}
+section{background:white;border:1px solid #e0e5ea;border-radius:14px;overflow:hidden}
+section>.line{padding:18px 22px;background:#fcfdfe;border-bottom:1px solid #e8ecf1}
+details+details{border-top:1px solid #edf0f3}summary{cursor:pointer;list-style:none;padding:15px 22px}summary::-webkit-details-marker{display:none}
+summary:hover,details[open]{background:#f8fafc}summary:after{content:"＋";color:#778697}details[open] summary:after{content:"−"}
+strong{font-weight:600;flex:1}i{display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:6px}
+.ok{color:#087b60}.down{color:#bb352f}.pending,.affected{color:#a55b04}.unknown,.sleep{color:#647487}
+details p{margin:0 22px 14px;padding-left:27px;font-size:14px;overflow-wrap:anywhere}
+article{margin:0 22px;padding:17px 0;overflow-wrap:anywhere}article+article{border-top:1px solid #edf0f3}article time{display:block}
+#empty{text-align:center;padding:38px 15px;color:#627181}#empty svg{display:block;margin:0 auto 12px}
+footer{padding-top:18px;color:#627181;font-size:13px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}header>div,main{padding-inline:16px}main{padding-top:22px}summary{padding:14px;gap:7px;font-size:14px}h1{font-size:24px}header>div{font-size:16px;gap:7px}#clock{font-size:12px}summary small{display:none}header svg{width:24px}details p{padding:0}}
+</style>
+<header><div><svg viewBox="0 0 32 32" fill="none" stroke="#62e6bf" stroke-width="2.7"><path d="M2 16h6l4-11 7 22 5-11h6"/></svg>WuMode Supervisor<span id="clock">正在连接</span></div></header>
+<main><div class="line"><div><h1 id="title">正在读取检查结果</h1><div class="desc" id="info"></div></div><div class="badges" id="totals"></div></div>
+<div class="grid"><section><div class="line"><h2>主机与服务</h2><small>展开查看依据</small></div><div id="rows"></div></section>
+<section><div class="line"><h2>故障与恢复</h2><small>近 30 天 · 最新 100 条</small></div><div id="events"></div></section></div>
+<footer>只读监测　·　连续 3 次失败确认故障　·　未接入的项目不计入正常</footer></main>
+<script>
+const $=id=>document.getElementById(id)
+const labels={down:'故障',affected:'受影响',pending:'待确认',unknown:'未知',sleep:'休眠',ok:'正常'}
+const stamp=t=>t?new Date(t*1000).toLocaleString('zh-CN',{hour12:false}):'暂无记录'
+const span=s=>s<60?s+' 秒':Math.floor(s/60)+' 分 '+s%60+' 秒'
+function add(parent,tag,text='',cls=''){
+ const e=document.createElement(tag);e.className=cls;e.textContent=text;parent.append(e);return e
+}
+function draw(v){
+ const open=new Set([...document.querySelectorAll('details[open]')].map(e=>e.dataset.name))
+ for(const id of ['events','rows','totals'])$(id).replaceChildren()
+ const count={}
+ for(const r of v.Rows){
+ count[r.State]=(count[r.State]||0)+1
+ const d=add($('rows'),'details');d.dataset.name=r.Name;d.open=open.has(r.Name)
+ const h=add(d,'summary');add(h,'i','',r.State);add(h,'strong',r.Name)
+ if(r.Ms>0)add(h,'small',r.Ms+' ms')
+ add(h,'span',labels[r.State],r.State)
+ add(d,'p',r.Note+(r.State==='pending'?' · 连续 '+r.Failures+' 次失败':''))
+ add(d,'p','最近成功　'+stamp(r.LastOK)+(r.Since?'　未恢复事件始于 '+stamp(r.Since):''),'desc')
+ }
+ for(const [key,name] of Object.entries(labels))if(count[key])add($('totals'),'span',count[key]+' '+name,key)
+ $('title').textContent=count.down?count.down+' 项故障需要处理':count.pending?'有检查需要复核':count.unknown?'已接入项目未发现故障':'系统运行正常'
+ $('info').textContent='每 '+v.Interval+' 秒检查一次　·　'+v.Rows.length+' 个监测项'
+ $('clock').textContent=new Date(v.At*1000).toLocaleTimeString('zh-CN',{hour12:false})+' 更新'
+ if(!v.Events?.length)add($('events'),'div','暂无故障记录').id='empty'
+ for(const e of v.Events||[]){
+ const a=add($('events'),'article');add(a,'time',stamp(e.At));add(a,'strong',e.Name+' · '+(e.State==='ok'?'已恢复':'故障'),e.State)
+ add(a,'div',e.Duration?'持续 '+span(e.Duration):e.Note,'desc')
+ }
+}
+async function refresh(){
+ try{const r=await fetch('/api/status',{signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();draw(await r.json())}
+ catch{$('clock').textContent='未连接';$('title').textContent='暂时无法确认状态';$('info').textContent='等待监控中心返回新数据，5 秒后重试'
+ for(const id of ['rows','events','totals'])$(id).replaceChildren()}
+ setTimeout(refresh,5000)
+}
+refresh()
+</script></html>
