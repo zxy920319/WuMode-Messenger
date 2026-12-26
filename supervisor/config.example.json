@@ -1,0 +1,21 @@
+{
+  "Listen": "127.0.0.1:19025",
+  "Interval": 30,
+  "Checks": [
+    {"Name":"Pi 4 · Supervisor","Kind":"self"},
+    {"Name":"家庭网关","Kind":"ping","Target":"192.0.2.1"},
+    {"Name":"互联网 · HTTPS","Kind":"http","Target":"https://www.gstatic.com/generate_204","Parent":"家庭网关"},
+    {"Name":"Pi 5 · 局域网","Kind":"ping","Target":"192.0.2.5","Parent":"家庭网关"},
+    {"Name":"Home Assistant · 前端","Kind":"http","Target":"http://192.0.2.5:8123/manifest.json","Expect":"Home Assistant","Parent":"Pi 5 · 局域网"},
+    {"Name":"Pi 5 · Tailscale","Kind":"ping","Target":"100.64.0.5","Parent":"Pi 5 · 局域网"},
+    {"Name":"WuMode Hub · 就绪","Kind":"http","Target":"https://example.invalid:9443/api/v1/health/ready","Expect":"\"status\":\"ready\"","Parent":"Pi 5 · Tailscale"},
+    {"Name":"Messenger · 容器","Kind":"observation","Target":"messenger.json","Parent":"Pi 5 · 局域网"},
+    {"Name":"MQTT · 容器","Kind":"observation","Target":"broker.json","Parent":"Pi 5 · 局域网"},
+    {"Name":"MQTT · 消息往返","Kind":"unknown","Parent":"MQTT · 容器"},
+    {"Name":"Windows PC","Kind":"ping","Target":"100.64.0.10","SleepFile":"sleep.json","MaxAge":28800},
+    {"Name":"PC Agent · 进程","Kind":"observation","Target":"agent.json","Parent":"Windows PC"},
+    {"Name":"PC Agent · 数据采样","Kind":"signal","Target":"sample.json","Parent":"PC Agent · 进程"},
+    {"Name":"WuMode Deck · 进程","Kind":"observation","Target":"deck.json","Parent":"Windows PC"},
+    {"Name":"WuMode Deck · 同步","Kind":"signal","Target":"sync.json","Parent":"WuMode Deck · 进程"}
+  ]
+}
