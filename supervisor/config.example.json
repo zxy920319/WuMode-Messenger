@@ -9,13 +9,13 @@
     {"Name":"Home Assistant · 前端","Kind":"http","Target":"http://192.0.2.5:8123/manifest.json","Expect":"Home Assistant","Parent":"Pi 5 · 局域网"},
     {"Name":"Pi 5 · Tailscale","Kind":"ping","Target":"100.64.0.5","Parent":"Pi 5 · 局域网"},
     {"Name":"WuMode Hub · 就绪","Kind":"http","Target":"https://example.invalid:9443/api/v1/health/ready","Expect":"\"status\":\"ready\"","Parent":"Pi 5 · Tailscale"},
-    {"Name":"Messenger · 容器","Kind":"observation","Target":"messenger.json","Parent":"Pi 5 · 局域网"},
-    {"Name":"MQTT · 容器","Kind":"observation","Target":"broker.json","Parent":"Pi 5 · 局域网"},
+    {"Name":"Messenger · 容器","Kind":"observation","MaxAge":75,"Target":"signals/messenger.json","Parent":"Pi 5 · 局域网"},
+    {"Name":"MQTT · 容器","Kind":"observation","MaxAge":75,"Target":"signals/broker.json","Parent":"Pi 5 · 局域网"},
     {"Name":"MQTT · 消息往返","Kind":"unknown","Parent":"MQTT · 容器"},
-    {"Name":"Windows PC","Kind":"ping","Target":"100.64.0.10","SleepFile":"sleep.json","MaxAge":28800},
-    {"Name":"PC Agent · 进程","Kind":"observation","Target":"agent.json","Parent":"Windows PC"},
-    {"Name":"PC Agent · 数据采样","Kind":"signal","Target":"sample.json","Parent":"PC Agent · 进程"},
-    {"Name":"WuMode Deck · 进程","Kind":"observation","Target":"deck.json","Parent":"Windows PC"},
+    {"Name":"Windows PC","Kind":"ping","Target":"100.64.0.10","SleepFile":"signals/sleep.json","MaxAge":28800},
+    {"Name":"PC Agent · 心跳","Kind":"signal","Target":"signals/agent.json","MaxAge":75,"Parent":"Windows PC"},
+    {"Name":"PC Agent · 数据采样","Kind":"signal","Target":"signals/sample.json","MaxAge":90,"Parent":"PC Agent · 心跳"},
+    {"Name":"WuMode Deck · 进程","Kind":"observation","MaxAge":75,"Target":"signals/deck.json","Parent":"Windows PC"},
     {"Name":"WuMode Deck · 同步","Kind":"signal","Target":"sync.json","Parent":"WuMode Deck · 进程"}
   ]
 }
