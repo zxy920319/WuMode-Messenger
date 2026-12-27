@@ -26,6 +26,8 @@ type Config struct {
 type Check struct {
 	Name, Kind, Target, Parent, Expect, TokenEnv, SleepFile string
 	MaxAge                                                  int
+	RequireParentOK                                         bool
+	ParentMaxAge                                            int
 }
 type Result struct{ State, Note string }
 type Row struct {
@@ -45,10 +47,11 @@ type View struct {
 	Events   []Event
 }
 type Server struct {
-	cfg  Config
-	db   *sql.DB
-	mu   sync.RWMutex
-	view View
+	cfg   Config
+	db    *sql.DB
+	mu    sync.RWMutex
+	view  View
+	clock func() time.Time
 }
 
 func (c Config) validate() error {
@@ -56,12 +59,15 @@ func (c Config) validate() error {
 	if err != nil || !net.ParseIP(host).IsLoopback() || c.Interval < 10 || c.Interval > 3600 || len(c.Checks) == 0 {
 		return fmt.Errorf("require loopback address, checks and 10–3600 s interval")
 	}
-	seen := map[string]bool{}
+	seen := map[string]string{}
 	for _, p := range c.Checks {
-		if p.Name == "" || seen[p.Name] || p.Parent != "" && !seen[p.Parent] {
+		if p.Name == "" || seen[p.Name] != "" || p.Parent != "" && seen[p.Parent] == "" {
 			return fmt.Errorf("duplicate, empty name or missing earlier parent for %q", p.Name)
 		}
-		seen[p.Name] = true
+		if p.RequireParentOK && (p.Kind != "signal" || seen[p.Parent] != "observation" || p.ParentMaxAge <= 0) {
+			return fmt.Errorf("require an earlier observation and positive ParentMaxAge for %s", p.Name)
+		}
+		seen[p.Name] = p.Kind
 		switch p.Kind {
 		case "self", "unknown":
 		case "ping", "http", "tcp", "signal", "observation", "mqtt":
@@ -162,9 +168,18 @@ func (s *Server) save(v *View, changes []Event) error {
 	}
 	return tx.Commit()
 }
+func (s *Server) now() int64 {
+	if s.clock != nil {
+		return s.clock().Unix()
+	}
+	return time.Now().Unix()
+}
+
 func (s *Server) cycle() error {
+	now := s.now()
 	n := len(s.cfg.Checks)
 	raw := make([]Result, n)
+	sampled := make([]int64, n)
 	ms := make([]int64, n)
 	var wg sync.WaitGroup
 	for i, p := range s.cfg.Checks {
@@ -172,13 +187,18 @@ func (s *Server) cycle() error {
 			start := time.Now()
 			ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer cancel()
-			raw[i] = probe(ctx, p)
+			if p.Kind == "signal" || p.Kind == "observation" {
+				raw[i], sampled[i] = readSignal(p, now)
+			} else {
+				raw[i] = probe(ctx, p)
+			}
 			ms[i] = time.Since(start).Milliseconds()
 		})
 	}
 	wg.Wait()
-	v := View{At: time.Now().Unix(), Interval: s.cfg.Interval}
+	v := View{At: now, Interval: s.cfg.Interval}
 	byName := map[string]Row{}
+	observed := map[string]int64{}
 	var changes []Event
 	for i, p := range s.cfg.Checks {
 		old := Row{Name: p.Name}
@@ -190,7 +210,25 @@ func (s *Server) cycle() error {
 				return e
 			}
 		}
-		r, event := update(old, raw[i], byName[p.Parent], v.At)
+		parent := byName[p.Parent]
+		if p.RequireParentOK {
+			switch parent.State {
+			case "sleep":
+				raw[i] = Result{"sleep", "上级已休眠，暂停判断"}
+			case "down", "affected":
+				raw[i] = Result{"affected", "上级异常 · " + parent.Name}
+			case "ok":
+				if now-observed[p.Parent] > int64(p.ParentMaxAge) {
+					raw[i] = Result{"unknown", "进程观察未及时更新"}
+				} else if raw[i].State == "ok" && sampled[i] <= old.Since {
+					raw[i] = Result{"unknown", "等待故障后的新样本"}
+				}
+			default:
+				raw[i] = Result{"unknown", "进程状态未确认"}
+			}
+		}
+		observed[p.Name] = sampled[i]
+		r, event := update(old, raw[i], parent, v.At)
 		r.Ms = ms[i]
 		if event != nil {
 			changes = append(changes, *event)
@@ -226,7 +264,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.mu.RLock()
 		v := s.view
 		s.mu.RUnlock()
-		if time.Now().Unix()-v.At > int64(2*s.cfg.Interval+10) {
+		if v.At == 0 || s.now()-v.At > int64(2*s.cfg.Interval+10) {
 			http.Error(w, "no current samples", 503)
 			return
 		}

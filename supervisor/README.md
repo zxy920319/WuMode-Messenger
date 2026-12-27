@@ -24,7 +24,6 @@ On an already authorized client use SSH local forwarding, e.g. `ssh -N -L 127.0.
 - http accepts a 2xx response and optionally checks Expect in the first MiB. No redirects. TokenEnv names an optional environment variable for bearer auth over HTTPS or loopback. The sample checks HA's manifest and Hub readiness, not authenticated API actions. To monitor a business read, configure an authorized read-only endpoint and an expected response fragment.
 - signal reads an atomically replaced local JSON file with Unix seconds and state, e.g. `{"at":1790000000,"state":"ok"}`. Use the actual sample time, not the file copy time. Values are ok, sleep or fail. Missing data is unknown. MaxAge defaults to 120 seconds. Stale signals fail while stale observation feeds become unknown. Never infer sync or new samples from process presence.
 - Use the direct device reports described below. Do not mix the legacy SSH sampler with these files.
-- For an authorized MQTT test, change the unknown row to kind mqtt with Target ssl://broker.example:8883 or a forwarded tcp://127.0.0.1:1883. Set TokenEnv to the password variable name and append _USER for its username variable. Grant the test identity publish/subscribe only on wumode/supervisor/probe. Each test sends one non-retained random nonce and requires its own reply. Never reuse an admin account. Without this optional configuration no message is sent.
 - For optional systemd operation use the sample unit with a dedicated unprivileged service account, binary in /usr/local/bin and private configuration in /etc/wumode-supervisor. Verify SSH access and the API before enabling at boot. Stop the process to end the trial. Preserve events.db if retaining history.
 
 ## Device reports
@@ -33,5 +32,29 @@ Use Python 3.10+ and existing Tailscale device identities. No new control API or
 
 1. On the monitor, create a private signals directory in the Supervisor working directory. Run `python3 heartbeat.py receive receiver.json` there as an unprivileged user. Example receiver.json: `{"host":"100.64.0.4","pi5":"100.64.0.5","pc":"100.64.0.10"}`. Use host networking for a container and mount only signals writable. Keep the web listener separate. Restart on failure and boot.
 2. On the Docker host run `python3 heartbeat.py pi5 sender.json` under the existing operator with access to docker ps. Example sender.json: `{"host":"100.64.0.4","messenger":"messenger-container","broker":"broker-container"}`. The process checks exact running names every 20 seconds. Missing containers fail. Loss of the observer yields an unknown observation after the expiry window.
-3. On Windows, install heartbeat.py as supervisor_heartbeat.py beside the PC host agent. After acquiring its single-instance lock create one `supervisor_heartbeat.PC(host)`. Set its sample attribute to the Unix seconds of each completed measurement. Do not advance it in the heartbeat thread. A 15-second background loop reports the agent and local WuMode.exe presence independently of HA. This does not verify Deck sync. Explicit suspend events are best effort. A new report clears sleep. A missing power signal is never inferred from silence.
-4. Verify advancing timestamps on both senders before switching the check targets. Stop any previous observation job. For rollback restore the prior checks and sampler, stop the senders and receiver, and keep the event database. Test using `python -m unittest test_heartbeat`.
+3. On Windows, verify the running host agent's user and module path. Install heartbeat.py as supervisor_heartbeat.py beside it. Reuse its one `supervisor_heartbeat.PC(host)` created after the single-instance lock, outside the reconnect loop. Set its sample attribute to the Unix seconds of each completed measurement. A 15-second background loop reports the agent and local WuMode.exe presence independently of HA. Explicit suspend events are best effort. A new report clears sleep. Silence never implies sleep.
+
+## Optional Deck receipt
+
+Upgrade the Pi 4 receiver and Supervisor **before** enabling extended PC reports. An older receiver rejects the entire extended report. Keep the existing check names and events.db. Replace the sync check with the row from config.example.json, keeping the process observation first.
+
+1. In the Deck user's private local app data directory create `supervisor/enabled` as an empty file. This opts into export only. Server monitoring must already have a source and the user must start monitoring in Deck.
+2. Set `WUMODE_SUPERVISOR_PROFILE` for the same user's existing PC agent to the exact Deck application identifier (`app.wumode.desktop.preview`, `app.wumode.desktop.localrc` or `app.wumode.desktop.worktree042`). Restart that agent once when authorized. It reads only `%LOCALAPPDATA%\<identifier>\supervisor\sync.json`. An ambiguous process, unreadable start time, other owner, old instance, pre-wake timestamp, missing setting or invalid file leaves the original PC report intact.
+3. The extended line can be `{"deck":"ok","sample":1790000015,"sync":{"at":1790000003,"state":"ok"}}`. Only PC may add sync. The receiver accepts at most 256 bytes including newline. The timestamp is positive Unix seconds, up to five seconds ahead. Missing or null sync, a stopped or unknown process, and sleep remove signals/sync.json. A private sync-floor.json preserves the sleep or cleared failure boundary across receiver restarts. Repeated receipts retain their source time. Only an adopted remote sample advances success. A lease, subscription acknowledgement, process or local measurement cannot do so.
+4. Verify two distinct source timestamps and an interruption and recovery in an isolated setup. LastOK is the check time. The note gives age at that check. At 45 seconds a sample fails freshness. With the default 30-second cycle, three consecutive failures usually confirm an outage 105–135 seconds after the last sample, plus probe time. Page refresh does not resample. Only this row requires a healthy process observation no older than 45 seconds. Missing evidence, sleep and upstream failures cannot close an incident.
+
+To roll back, disable extended sending first (unset the profile and restart the agent), remove the export marker, then restore the previous receiver and configuration. Keep events.db. No SSH sampler is needed.
+
+## Optional MQTT round trip
+
+Leave the default row unknown until an authorized path and a dedicated identity are available. Replace that row in the private configuration with
+
+```json
+{"Name":"MQTT · 消息往返","Kind":"mqtt","Target":"ssl://broker.example:8883","TokenEnv":"SUPERVISOR_MQTT","Parent":"MQTT · 容器"}
+```
+
+Set both SUPERVISOR_MQTT (password) and SUPERVISOR_MQTT_USER in the private service environment. Missing credentials yield unknown without connecting. Grant only `topic readwrite wumode/supervisor/probe`. Never reuse admin, Messenger, Deck or Hub credentials. Verify the reachable endpoint, certificate name and trust chain. A TLS tunnel still requires ssl. Use `tcp://127.0.0.1:1883` only for an authorized local plaintext proxy. The Hub subscription adapter cannot publish. Do not expose a new listener.
+
+The probe subscribes before publishing a random QoS 1 nonce. Only its non-retained echo confirms Pi 4 → Broker → Pi 4. A PUBACK alone cannot confirm the return path. Check Messenger's container, Deck consumption and notification delivery separately.
+
+Run `python -m unittest -v test_heartbeat`, `go test ./...` and `go vet ./...`. For cross-repository verification run Deck's `cargo test --locked -p wumode-core --lib monitor::mqtt::tests::subscribes_only_to_state_and_disconnects -- --nocapture`. Pass the JSON after `Supervisor fixture` as SUPERVISOR_DECK_FIXTURE to `go test -count=1 -v -run TestDeckReceipt`. This uses a simulated publisher, local files, a controlled clock, simulated Windows process discovery and a temporary event database.

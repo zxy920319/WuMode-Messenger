@@ -16,6 +16,6 @@
     {"Name":"PC Agent · 心跳","Kind":"signal","Target":"signals/agent.json","MaxAge":75,"Parent":"Windows PC"},
     {"Name":"PC Agent · 数据采样","Kind":"signal","Target":"signals/sample.json","MaxAge":90,"Parent":"PC Agent · 心跳"},
     {"Name":"WuMode Deck · 进程","Kind":"observation","MaxAge":75,"Target":"signals/deck.json","Parent":"Windows PC"},
-    {"Name":"WuMode Deck · 同步","Kind":"signal","Target":"sync.json","Parent":"WuMode Deck · 进程"}
+    {"Name":"WuMode Deck · 同步","Kind":"signal","Target":"signals/sync.json","MaxAge":44,"Parent":"WuMode Deck · 进程","RequireParentOK":true,"ParentMaxAge":45}
   ]
 }
