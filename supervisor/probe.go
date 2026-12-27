@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -77,58 +78,79 @@ func probe(ctx context.Context, p Check) Result {
 		}
 		return Result{"ok", code}
 	case "signal", "observation":
-		b, e := os.ReadFile(p.Target)
-		var sample struct {
-			At    int64
-			State string
-		}
-		if e != nil || json.Unmarshal(b, &sample) != nil || sample.At <= 0 {
-			return Result{"unknown", "尚无有效心跳"}
-		}
-		age := time.Now().Unix() - sample.At
-		if age < -5 {
-			return Result{"unknown", "采样时钟超前"}
-		}
-		limit := p.MaxAge
-		if limit <= 0 {
-			limit = 120
-		}
-		if age > int64(limit) {
-			if p.Kind == "observation" {
-				return Result{"unknown", "观察端未更新，无法判断目标状态"}
-			}
-			return Result{"fail", fmt.Sprintf("采样已过期 · %d 秒", age)}
-		}
-		switch sample.State {
-		case "sleep":
-			return Result{"sleep", "收到明确休眠信号"}
-		case "ok":
-			if p.Kind == "observation" {
-				return Result{"ok", fmt.Sprintf("仅确认运行状态 · %d 秒前", age)}
-			}
-			return Result{"ok", fmt.Sprintf("有效心跳 · %d 秒前", age)}
-		case "fail":
-			return Result{"fail", "来源报告异常"}
-		}
+		res, _ := readSignal(p, time.Now().Unix())
+		return res
 	case "mqtt":
 		return roundtrip(ctx, p)
 	}
 	return Result{"unknown", "未接入有效信号"}
 }
+
+func readSignal(p Check, now int64) (Result, int64) {
+	b, e := os.ReadFile(p.Target)
+	var sample struct {
+		At    int64
+		State string
+	}
+	if e != nil || json.Unmarshal(b, &sample) != nil || sample.At <= 0 {
+		return Result{"unknown", "尚无有效信号"}, 0
+	}
+	age := now - sample.At
+	if age < -5 {
+		return Result{"unknown", "采样时钟超前"}, 0
+	}
+	limit := p.MaxAge
+	if limit <= 0 {
+		limit = 120
+	}
+	if p.RequireParentOK {
+		switch sample.State {
+		case "fail":
+			return Result{"fail", fmt.Sprintf("Deck 报告同步异常 · 首次观察距本次检查 %d 秒", max(age, 0))}, sample.At
+		case "ok":
+			note := fmt.Sprintf("远端样本距本次检查 %d 秒", max(age, 0))
+			if age > int64(limit) {
+				return Result{"fail", note + " · 已过期"}, sample.At
+			}
+			return Result{"ok", note}, sample.At
+		default:
+			return Result{"unknown", "尚无有效同步证据"}, 0
+		}
+	}
+	if age > int64(limit) {
+		if p.Kind == "observation" {
+			return Result{"unknown", "观察端未更新，无法判断目标状态"}, sample.At
+		}
+		return Result{"fail", fmt.Sprintf("采样已过期 · %d 秒", age)}, sample.At
+	}
+	switch sample.State {
+	case "sleep":
+		return Result{"sleep", "收到明确休眠信号"}, sample.At
+	case "ok":
+		if p.Kind == "observation" {
+			return Result{"ok", fmt.Sprintf("仅确认运行状态 · %d 秒前", age)}, sample.At
+		}
+		return Result{"ok", fmt.Sprintf("有效心跳 · %d 秒前", age)}, sample.At
+	case "fail":
+		return Result{"fail", "来源报告异常"}, sample.At
+	}
+	return Result{"unknown", "未接入有效信号"}, sample.At
+}
 func roundtrip(ctx context.Context, p Check) Result {
-	if !strings.HasPrefix(p.Target, "ssl://") && !strings.HasPrefix(p.Target, "tcp://127.0.0.1:") {
+	u, err := url.Parse(p.Target)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" ||
+		(u.Scheme != "ssl" && !(u.Scheme == "tcp" && u.Hostname() == "127.0.0.1" && u.Port() != "")) {
 		return Result{"unknown", "MQTT 仅允许 TLS 或本机代理"}
+	}
+	user, password := os.Getenv(p.TokenEnv+"_USER"), os.Getenv(p.TokenEnv)
+	if p.TokenEnv == "" || strings.TrimSpace(user) == "" || password == "" {
+		return Result{"unknown", "未配置 MQTT 凭据"}
 	}
 	var buf [12]byte
 	rand.Read(buf[:])
 	nonce := hex.EncodeToString(buf[:])
 	opts := mqtt.NewClientOptions().AddBroker(p.Target).SetClientID("sv" + nonce[:18]).SetAutoReconnect(false).SetConnectTimeout(3 * time.Second)
-	if p.TokenEnv != "" {
-		if os.Getenv(p.TokenEnv) == "" {
-			return Result{"unknown", "未配置 MQTT 凭据"}
-		}
-		opts.SetUsername(os.Getenv(p.TokenEnv + "_USER")).SetPassword(os.Getenv(p.TokenEnv))
-	}
+	opts.SetUsername(user).SetPassword(password)
 	c := mqtt.NewClient(opts)
 	defer c.Disconnect(50)
 	wait := func(t mqtt.Token) bool {
@@ -145,14 +167,19 @@ func roundtrip(ctx context.Context, p Check) Result {
 	const topic = "wumode/supervisor/probe"
 	got := make(chan struct{}, 1)
 	sub := c.Subscribe(topic, 1, func(_ mqtt.Client, m mqtt.Message) {
-		if !m.Retained() && string(m.Payload()) == nonce {
+		if m.Topic() == topic && !m.Retained() && string(m.Payload()) == nonce {
 			select {
 			case got <- struct{}{}:
 			default:
 			}
 		}
 	})
-	if !wait(sub) || !wait(c.Publish(topic, 1, false, nonce)) {
+	if !wait(sub) {
+		return Result{"fail", "MQTT 测试主题订阅失败"}
+	}
+	// Paho completes the token even if the broker denies this subscription.
+	granted, ok := sub.(*mqtt.SubscribeToken).Result()[topic]
+	if !ok || granted > 1 || !wait(c.Publish(topic, 1, false, nonce)) {
 		return Result{"fail", "MQTT 测试主题不可用"}
 	}
 	select {
