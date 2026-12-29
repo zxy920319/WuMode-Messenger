@@ -1,5 +1,6 @@
 import base64
 import os
+from datetime import datetime
 from unittest.mock import patch
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import (
@@ -9,7 +10,7 @@ from cryptography.hazmat.primitives.serialization import (
     NoEncryption,
 )
 import requests
-from messenger.push import registration, flush, deliver
+from messenger.push import registration, flush, deliver, scheduled
 from messenger.policy import Forbidden, Conflict
 from test.test_store import Fixture
 
@@ -19,6 +20,35 @@ def b64(value):
 
 
 class WebPush(Fixture):
+    def test_digest_wall_clock(self):
+        def epoch(iso):
+            return int(datetime.fromisoformat(iso + "+00:00").timestamp())
+
+        for minute, now, expected in (
+            (540, "2026-03-07T14:00", "2026-03-08T13:00"),
+            (540, "2026-10-31T13:00", "2026-11-01T14:00"),
+            (150, "2026-03-08T05:30", "2026-03-08T07:30"),
+            (90, "2026-11-01T04:30", "2026-11-01T05:30"),
+            (90, "2026-11-01T05:30", "2026-11-02T06:30"),
+            (15, "2026-07-02T03:59", "2026-07-02T04:15"),
+        ):
+            prefs = {"digest": minute, "digest_zone": "America/New_York"}
+            self.assertEqual(scheduled(prefs, epoch(now)), epoch(expected))
+
+    def test_zone_change_reschedules_pending_push(self):
+        self.enable()
+        self.store.settings("alex", {"digest": 540})
+        self.submit()
+        prefs = {"digest": 540, "digest_zone": "Asia/Shanghai"}
+        self.assertEqual(self.store.settings("alex", prefs), prefs)
+        due = self.store.db.execute("SELECT due FROM push_queue").fetchone()[0]
+        self.assertEqual(due, scheduled(prefs, self.now))
+        self.assertNotEqual(due, scheduled({"digest": 540}, self.now))
+        for bad in ({"digest_zone": "UTC"}, {"digest": 540, "digest_zone": "bad/zone"}):
+            with self.assertRaises(ValueError):
+                self.store.settings("alex", bad)
+        self.assertEqual(self.store.settings("alex"), prefs)
+
     def setUp(self):
         super().setUp()
         private = ec.generate_private_key(ec.SECP256R1())

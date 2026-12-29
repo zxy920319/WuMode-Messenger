@@ -93,6 +93,7 @@ def preferences(p):
             "projects",
             "events",
             "digest",
+            "digest_zone",
             "inbox",
         }
     )
@@ -124,6 +125,13 @@ def preferences(p):
         )
     if "digest" in p:
         check(type(p["digest"]) is int and 0 <= p["digest"] < 1440)
+    if "digest_zone" in p:
+        check("digest" in p)
+        string(p["digest_zone"])
+        try:
+            ZoneInfo(p["digest_zone"])
+        except ZoneInfoNotFoundError:
+            raise ValueError("unknown zone") from None
     if "quiet" in p:
         q = p["quiet"]
         check(
