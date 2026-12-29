@@ -208,7 +208,8 @@ class Store:
         with self.transaction() as db:
             if value is not None:
                 preferences(value)
-                if self._settings(user).get("digest") != value.get("digest"):
+                old = self._settings(user)
+                if any(old.get(k) != value.get(k) for k in ("digest", "digest_zone")):
                     from .push import scheduled
 
                     db.execute(

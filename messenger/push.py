@@ -4,7 +4,9 @@ import base64
 import hashlib
 import json
 import re
+from datetime import datetime, time, timedelta
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from .policy import check, eligibility, Forbidden
 
@@ -101,12 +103,17 @@ def registration(store, user, data):
 
 
 def scheduled(prefs, now):
-    due = now
-    if "digest" in prefs:
-        due = now // 86400 * 86400 + 60 * prefs["digest"]
-        if due <= now:
-            due += 86400
-    return due
+    if "digest" not in prefs:
+        return now
+    zone = ZoneInfo(prefs.get("digest_zone", "UTC"))
+    day = datetime.fromtimestamp(now, zone).date()
+    # fold=0 picks the first repeated time and the pre-gap offset for
+    # missing times (02:30 becomes 03:30 for a one-hour jump).
+    wall = time(*divmod(prefs["digest"], 60), tzinfo=zone, fold=0)
+    due = datetime.combine(day, wall)
+    if due.timestamp() <= now:
+        due += timedelta(days=1)
+    return int(due.timestamp())
 
 
 def enqueue(store, user, id, rev, body):
