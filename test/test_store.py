@@ -17,7 +17,7 @@ from messenger.store import Store
 def notice(**fields):
     return {
         "version": 1,
-        "source": "witchup-hub",
+        "source": "wumode-hub",
         "type": "waste-watch.collection.reminder",
         "audience": "household",
         "key": "calendar/42/day/slot1",

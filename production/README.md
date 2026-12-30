@@ -56,3 +56,18 @@ writer for each sender and one API process per database.
   destinations before restoring any verified legacy code, and hold partial
   occurrences. A receipt means committed, never physical display or completion.
   A disconnected phone or mirror cannot prove human receipt.
+
+## One-time Hub identity cutover
+
+Stop Hub, Messenger and the broker before the final snapshot. Keep the original
+database (including WAL), private configuration, broker data, ACL and images
+together. Run from the checkout with a private destination on the same host:
+
+    python -m production.cutover /data/notices.sqlite /service/service.json /broker/acl /private/new
+
+Use a fresh destination. Install only a complete READY set into separate
+mounts with original owners and modes. Preserve all other private files.
+Use a fresh broker session for the new topics. Verify authorization, owner
+subscriptions and existing receipts before opening traffic. Never start both
+writers. With traffic still stopped, rollback uses all original mounts and
+images together. After new writes, reconcile before restoring a snapshot.

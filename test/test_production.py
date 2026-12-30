@@ -73,7 +73,7 @@ class Handoff(unittest.IsolatedAsyncioTestCase):
         }
         self.assertEqual(eligibility(body, route, {}, 0), "send")
         for change in (
-            {"source": "witchup-hub"},
+            {"source": "wumode-hub"},
             {"type": "waste-watch.collection.reminder"},
         ):
             self.assertEqual(eligibility(body | change, route, {}, 0), "skip")

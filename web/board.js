@@ -1,7 +1,7 @@
 export function validMove(event, project) {
   const id = value => typeof value === "string" && /^[\w.-]{1,128}$/.test(value);
   return !!event && Object.keys(event).length === 9 &&
-    event.version === 1 && event.source === "witchup-hub" &&
+    event.version === 1 && event.source === "wumode-hub" &&
     id(event.event_id) && id(event.card) && id(event.project) && event.project === project &&
     id(event.column) && Number.isSafeInteger(event.position) && event.position >= 0 &&
     Number.isSafeInteger(event.revision) && event.revision > 0 &&

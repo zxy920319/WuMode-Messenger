@@ -29,7 +29,7 @@ class Gateway:
 
     def connect(self, client):
         topics = {
-            f"witchup/v1/users/{u}/{k}": (u, k)
+            f"wumode/v1/users/{u}/{k}": (u, k)
             for u, parts in self.cursors.items()
             for k in parts
         }
@@ -61,7 +61,7 @@ def flush_board(store, client):
         return False
     user, rev = row
     if not client.send(
-        f"witchup/v1/users/{user}/board", '{"revision":' + str(rev) + "}", retain=False
+        f"wumode/v1/users/{user}/board", '{"revision":' + str(rev) + "}", retain=False
     ):
         return False
     with store.transaction() as db:

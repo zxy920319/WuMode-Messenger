@@ -64,7 +64,7 @@ def snapshot(client, kind, name, state, ttl=60, *, display_name=None):
         }
     )
     return client.send(
-        f"witchup/v1/{kind}/{name}/status",
+        f"wumode/v1/{kind}/{name}/status",
         payload,
         retain=True,
         properties=props,
@@ -78,7 +78,7 @@ def flush(store, client):
         return False
     payload = json.dumps({k: row[k] for k in ("seq", "id", "revision")})
     accepted = client.send(
-        f"witchup/v1/users/{row['user']}/notices", payload, retain=False
+        f"wumode/v1/users/{row['user']}/notices", payload, retain=False
     )
     if not accepted:
         return False

@@ -1,6 +1,6 @@
 import {statusAt} from "./live.js";
 
-const path = /^witchup\/v1\/(agents|services)\/[^/+#\0]+\/status$/;
+const path = /^wumode\/v1\/(agents|services)\/[^/+#\0]+\/status$/;
 const states = {
   agents: ["busy", "running", "idle", "failed", "recovered"],
   services: ["up", "down", "failed", "degraded", "recovered"],

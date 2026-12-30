@@ -76,8 +76,8 @@ def snapshot(user, topic, expected):
 
 def test():
     run("up", "--wait", "--wait-timeout", "20")
-    board = "witchup/v1/projects/alpha/board/"
-    status = "witchup/v1/services/demo/status"
+    board = "wumode/v1/projects/alpha/board/"
+    status = "wumode/v1/services/demo/status"
     body = json.dumps(
         {
             "version": 1,
@@ -95,7 +95,7 @@ def test():
     activity = json.dumps({**json.loads(body), "state": "idle", "ttl_seconds": 2})
     publish(
         "monitor",
-        "witchup/v1/agents/demo/status",
+        "wumode/v1/agents/demo/status",
         activity,
         "-r",
         "-D",
@@ -103,7 +103,7 @@ def test():
         "message-expiry-interval",
         "2",
     )
-    snapshot("observer", "witchup/v1/agents/demo/status", activity)
+    snapshot("observer", "wumode/v1/agents/demo/status", activity)
     publish("observer", status, "bad", denied=True)
     publish("alpha", board + "revision", "bad", denied=True)
     # A retained probe makes the forbidden message available before subscribing.
@@ -111,7 +111,7 @@ def test():
     publish("hub", board + "revision", "probe", "-r")
     snapshot("alpha", board + "revision", "probe")
     snapshot("beta", board + "revision", None)
-    snapshot("beta", "witchup/v1/#", None)
+    snapshot("beta", "wumode/v1/#", None)
     own = board.replace("/alpha/", "/beta/") + "revision"
     publish("hub", own, "control", "-r")
     snapshot("beta", own, "control")
@@ -125,7 +125,7 @@ def test():
                 "version": 1,
                 "event_id": "move-42",
                 "project": "alpha",
-                "source": "witchup-hub",
+                "source": "wumode-hub",
                 "committed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
                 "card": "demo",
                 "column": "done",
@@ -139,7 +139,7 @@ def test():
     print("PASS authentication, ACLs and transient board events")
     run("up", "--wait", "--wait-timeout", "20", "--force-recreate")
     snapshot("observer", status, body)
-    snapshot("observer", "witchup/v1/agents/demo/status", None)
+    snapshot("observer", "wumode/v1/agents/demo/status", None)
     print("PASS expiry")
     print("PASS retained status after container replacement")
     # Restore a clean-stop snapshot into an independent Docker volume.

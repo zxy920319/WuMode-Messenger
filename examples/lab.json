@@ -2,7 +2,7 @@
   "interactive": false,
   "desktop_audiences":{"alex":["household"]},
   "credentials": {
-    "demo-hub":{"role":"producer","id":"witchup-hub","audiences":["household","private"]},
+    "demo-hub":{"role":"producer","id":"wumode-hub","audiences":["household","private"]},
     "demo-home":{"role":"producer","id":"witchup-home","audiences":["household"]},
     "demo-alex":{"role":"user","id":"alex"},
     "demo-sam":{"role":"user","id":"sam"},

@@ -15,7 +15,7 @@ establish compatibility with the actual RP4 network or phone.
 2. Place service.json and ca.pem under the messenger subdirectory, readable
    by UID 10001. Start with paused true. Configure mqtt with host, port 8883,
    user, password and ca set to /run/private/ca.pem. Grant the publisher write
-   access to witchup/v1/services/messenger/status and individual authorized
+   access to wumode/v1/services/messenger/status and individual authorized
    notice topics. Use an external secret store or restricted host files.
 3. Validate with `docker compose -f deploy/compose.yaml config --quiet`.
    Use a dedicated project and fresh volumes. Run exactly one Messenger

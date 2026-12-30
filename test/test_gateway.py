@@ -12,7 +12,7 @@ class GatewayTests(unittest.TestCase):
         g.connect(client)
         old = g.wait("owner", "")
         other = g.wait("second", "")
-        client.on_message(client, None, Mock(topic="witchup/v1/users/owner/notices"))
+        client.on_message(client, None, Mock(topic="wumode/v1/users/owner/notices"))
         cursor = g.wait("owner", old["board"] + old["notices"])
         self.assertEqual(cursor["board"], old["board"])
         self.assertNotEqual(cursor["notices"], old["notices"])
@@ -34,7 +34,7 @@ class GatewayTests(unittest.TestCase):
 
         def publish(topic, data, retain):
             self.assertFalse(retain)
-            self.assertEqual(topic, "witchup/v1/users/owner/board")
+            self.assertEqual(topic, "wumode/v1/users/owner/board")
             with store.transaction() as db:
                 db.execute("UPDATE board_changes SET revision=2")
             return True

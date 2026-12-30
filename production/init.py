@@ -52,8 +52,8 @@ def token():
 pw = token()
 (broker / "passwords").write_text("messenger:" + pw + "\n")
 (broker / "acl").write_text("""user messenger
-topic write witchup/v1/services/messenger/status
-topic write witchup/v1/users/owner/notices
+topic write wumode/v1/services/messenger/status
+topic write wumode/v1/users/owner/notices
 """)
 home = token()
 owner = token()

@@ -12,7 +12,7 @@ import {setTimeout as delay} from "node:timers/promises";
 const dir = mkdtempSync(join(tmpdir(), "witchup-"));
 const name = "trial-" + randomUUID();
 const docker = (...args) => execFileSync("docker", args, {encoding:"utf8",timeout:30000}).trim();
-const topic = "witchup/v1/projects/alpha/board/revision";
+const topic = "wumode/v1/projects/alpha/board/revision";
 const sessions = new Map();
 function grant(project) {
   const session = {project, username:randomUUID(),password:randomUUID(),cookie:randomUUID()};
@@ -21,7 +21,7 @@ function grant(project) {
 }
 const first=grant("alpha"), second=grant("alpha"), beta=grant("beta"), replacement=grant("alpha");
 function publish(revision, path=topic) {
-  const event={version:1,event_id:randomUUID(),source:"witchup-hub",
+  const event={version:1,event_id:randomUUID(),source:"wumode-hub",
     committed_at:new Date().toISOString(),project:path.split("/")[3],
     card:"demo",column:state.column,position:0,revision};
   docker("exec",name,"mosquitto_pub","-u","hub","-P","fixture-hub",
@@ -69,8 +69,8 @@ allow_anonymous false
 password_file /tmp/pass
 acl_file /lab/acl
 `);
-  const acl = [...sessions.values()].map(s=>"user "+s.username+"\ntopic read witchup/v1/projects/"+s.project+"/board/revision\n").join("\n");
-  writeFileSync(join(dir,"acl"),"user hub\ntopic write witchup/v1/projects/+/board/revision\n\n"+acl);
+  const acl = [...sessions.values()].map(s=>"user "+s.username+"\ntopic read wumode/v1/projects/"+s.project+"/board/revision\n").join("\n");
+  writeFileSync(join(dir,"acl"),"user hub\ntopic write wumode/v1/projects/+/board/revision\n\n"+acl);
   function rotate(){
     const accounts=[...sessions.values()].map(s=>s.username+":"+s.password).join("\n");
     writeFileSync(join(dir,"accounts"),"hub:fixture-hub\n"+accounts+"\n");
@@ -116,7 +116,7 @@ acl_file /lab/acl
         const event=JSON.parse(data.toString());
         if(validMove(event,project) && project==="alpha") board.changed(event);
       });
-      client.on("connect",()=>client.subscribe("witchup/v1/#",async err=>{
+      client.on("connect",()=>client.subscribe("wumode/v1/#",async err=>{
         if(err) throw err;
         if(project==="alpha") await board.reconnect();
         window.ready=true;

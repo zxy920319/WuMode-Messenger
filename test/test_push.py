@@ -37,14 +37,14 @@ class WebPush(Fixture):
 
     def test_zone_change_reschedules_pending_push(self):
         self.enable()
-        self.store.settings("alex", {"digest": 540})
+        self.store.settings("alex", {"digest": 540, "digest_zone": "UTC"})
         self.submit()
         prefs = {"digest": 540, "digest_zone": "Asia/Shanghai"}
         self.assertEqual(self.store.settings("alex", prefs), prefs)
         due = self.store.db.execute("SELECT due FROM push_queue").fetchone()[0]
         self.assertEqual(due, scheduled(prefs, self.now))
-        self.assertNotEqual(due, scheduled({"digest": 540}, self.now))
-        for bad in ({"digest_zone": "UTC"}, {"digest": 540, "digest_zone": "bad/zone"}):
+        self.assertNotEqual(due, scheduled({"digest": 540, "digest_zone": "UTC"}, self.now))
+        for bad in ({"digest": 540}, {"digest_zone": "UTC"}, {"digest": 540, "digest_zone": "bad/zone"}):
             with self.assertRaises(ValueError):
                 self.store.settings("alex", bad)
         self.assertEqual(self.store.settings("alex"), prefs)
@@ -118,7 +118,7 @@ class WebPush(Fixture):
 
     def test_digest_and_expired_subscription(self):
         self.enable()
-        self.store.settings("alex", {"digest": 19 * 60 + 2})
+        self.store.settings("alex", {"digest": 19 * 60 + 2, "digest_zone": "UTC"})
         for i in ("one", "two"):
             self.submit(key=i)
         sent = []

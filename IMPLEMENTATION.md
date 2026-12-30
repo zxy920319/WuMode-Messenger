@@ -32,7 +32,7 @@ Build a separate RP4 service. Start with SQLite on persistent storage, then meas
 ```json
 {
   "version": 1,
-  "source": "witchup-hub",
+  "source": "wumode-hub",
   "type": "waste-watch.collection.reminder",
   "audience": "household",
   "key": "calendar/item-42/occurrence-16/reminder-1",
