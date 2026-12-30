@@ -126,7 +126,7 @@ for (const [label,note,rows] of scenarios) {
     index = 0;
     const now = Date.now();
     draw(rows && badgeSummary(rows.map(([kind,display_name,state,age=0],i)=>[
-      "witchup/v1/"+kind+"/demo-"+i+"/status",
+      "wumode/v1/"+kind+"/demo-"+i+"/status",
       {version:1,display_name,state,observed_at:new Date(now-age*1000).toISOString(),ttl_seconds:60},
     ]),now));
   };

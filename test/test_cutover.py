@@ -1,80 +1,64 @@
-from datetime import date
+import json
+import sqlite3
+from contextlib import closing
 
-from deploy.backup import backup
-from examples.calendar_bridge import Outbox, maintenance, waste
-from examples.cutover import Attempt, Simulation, reconcile
-from test.test_store import Fixture
+from messenger.policy import Forbidden
+from messenger.store import Store
+from production.cutover import NEW, OLD, stage
+from test_store import Fixture, notice, terminal
 
 
-class Cutover(Fixture):
-    def test_calendar_correction_and_maintenance(self):
-        box = Outbox(":memory:")
-        self.addCleanup(box.db.close)
-        first, old = waste(date(2026, 12, 16), ["mixed"])
-        later, new = waste(date(2026, 12, 17), ["organic"])
-        send = lambda item: self.store.submit(self.hub, item)
-        box.schedule(first, old, "messenger")
-        box.replace(old, later, new, first)
-        box.tick(first, send)
-        self.assertFalse(self.store.inbox("alex"))
-        self.now = later.timestamp()
-        box.tick(later, send)
-        self.assertEqual(self.store.inbox("alex")[0]["key"], new["key"])
-        self.now += 5 * 3600
-        self.assertFalse(self.store.inbox("alex"))
-        day = date(2026, 12, 18)
-        with self.assertRaises(LookupError):
-            waste(day, None)
-        self.store.submit(self.config["credentials"]["demo-home"], maintenance(day))
-        (alert,) = self.store.inbox("alex")
-        self.assertEqual(alert["type"], "waste-watch.calendar.exhausted")
+class Transition(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.hub["id"] = OLD
+        self.config["routes"]["mobile"]["sources"] = [OLD, "other"]
+        self.service = self.root / "service.json"
+        self.service.write_text(json.dumps(self.config))
+        self.acl = self.root / "acl"
+        self.acl.write_text("topic read witchup/v1/users/owner/notices")
+        self.src = self.root / "test.sqlite"
+        self.out = self.root / "new"
 
-    def test_single_sender_partial_rollback(self):
-        for source in ("waste", "walk"):
-            sim = Simulation()
-            eligible = {(source, d) for d in ("mirror", "phone", "ha")}
-            accepted = []
+    def test_receipts_and_rollback(self):
+        a = self.submit(source=OLD)
+        b = self.submit(source=OLD, key="other")
+        self.store.submit(self.hub, dict(terminal(), source=OLD))
+        self.store.db.execute("INSERT INTO preferences VALUES(?, ?)", ("alex", '{"digest":60}'))
+        self.store.db.commit()
+        stage(self.src, self.service, self.acl, self.out)
+        cfg = json.loads((self.out / "service.json").read_text())
+        self.assertEqual(cfg["routes"]["mobile"]["sources"], [NEW, "other"])
+        self.assertEqual(cfg["credentials"].keys(), self.config["credentials"].keys())
+        self.assertEqual((self.out / "acl").read_text(), "topic read wumode/v1/users/owner/notices")
+        with closing(Store(self.out / "notices.sqlite", cfg, lambda: self.now).db) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM notices").fetchone()[0], 2)
+        s = Store(self.out / "notices.sqlite", cfg, lambda: self.now)
+        self.addCleanup(s.db.close)
+        p = cfg["credentials"]["demo-hub"]
+        before = list(s.db.execute("SELECT * FROM work"))
+        self.assertEqual(s.submit(p, terminal()), {"id": a, "revision": 2, "state": "cancelled"})
+        self.assertEqual(s.submit(p, notice(key="other"))["id"], b)
+        self.assertEqual(s.settings("alex")["digest_zone"], "UTC")
+        self.assertEqual(before, list(s.db.execute("SELECT * FROM work")))
+        with self.assertRaises(Forbidden):
+            s.submit(p, notice(source=OLD))
+        stage(self.out / "notices.sqlite", self.out / "service.json", self.out / "acl", self.root / "again")
+        self.assertEqual(self.store.submit(self.hub, dict(terminal(), source=OLD))["id"], a)
+        self.assertEqual(json.loads(self.service.read_text()), self.config)
 
-            def provider(key, dest, sim=sim, accepted=accepted):
-                if sim.active == "messenger" and dest == "phone":
-                    return "failed"
-                if dest == "ha":
-                    raise TimeoutError
-                accepted.append((key, dest))
-                return "accepted"
-
-            with self.assertRaises(ValueError):
-                sim.resume("messenger")
-            sim.pause()
-            sim.resume("messenger")
-            with self.assertRaises(RuntimeError):
-                sim.dispatch("legacy", eligible, provider)
-            result = sim.dispatch("messenger", eligible, provider)
-            self.assertEqual(result["resume"], {(source, "phone")})
-            sim.pause()
-            sim.resume("legacy")
-            final = sim.dispatch("legacy", eligible, provider)
-            self.assertEqual(final["hold"], {(source, "ha")})
-            self.assertEqual(accepted, [(source, "mirror"), (source, "phone")])
-
-    def test_partial_and_unknown(self):
-        plan = reconcile(
-            [("today", "mirror"), ("today", "phone"), ("next", "phone")],
-            [
-                Attempt("today", "mirror", "accepted"),
-                Attempt("today", "phone", "uncertain"),
-                Attempt("next", "phone", "failed"),
-            ],
-        )
-        self.assertEqual(plan["resume"], {("next", "phone")})
-        self.assertEqual(plan["hold"], {("today", "phone")})
-        self.assertEqual(plan["sent"], {("today", "mirror")})
-
-    def test_snapshot_without_worker(self):
+    def test_reject_conflicting_identity(self):
+        self.submit(source=OLD)
+        self.hub["id"] = NEW
         self.submit()
-        self.store.claim("mobile")
-        backup(self.root / "test.sqlite", self.root / "copy")
-        with self.assertRaises(FileExistsError):
-            backup(self.root / "test.sqlite", self.root / "copy")
-        self.assertEqual(self.store.metrics()["sending"], 1)
-        self.assertEqual(self.open("copy").metrics()["uncertain"], 1)
+        with self.assertRaises(sqlite3.IntegrityError):
+            stage(self.src, self.service, self.acl, self.out)
+        self.assertFalse((self.out / "READY").exists())
+
+    def test_reject_damaged_receipt(self):
+        self.submit(source=OLD)
+        self.store.db.execute("UPDATE notices SET digest='damaged'")
+        self.store.db.commit()
+        with self.assertRaises(ValueError):
+            stage(self.src, self.service, self.acl, self.out)
+        self.assertFalse((self.out / "READY").exists())

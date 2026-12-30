@@ -27,7 +27,7 @@ def waste(day, kinds, zone="Europe/London", at="19:00", slot="evening", revision
     expiry = datetime.combine(day, time.min, local)
     return due, {
         "version": 1,
-        "source": "witchup-hub",
+        "source": "wumode-hub",
         "type": "waste-watch.collection.reminder",
         "audience": "household",
         "key": f"calendar/waste/{day.isoformat()}/{slot}",

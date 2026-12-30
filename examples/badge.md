@@ -24,8 +24,8 @@ Hub 显示授权会话统计、等待对象和 HA 读数。这里消费
 ```js
 import {watchBadge} from "../web/badge.js";
 const stop = watchBadge(client, [
-  "witchup/v1/agents/demo/status",
-  "witchup/v1/services/demo/status",
+  "wumode/v1/agents/demo/status",
+  "wumode/v1/services/demo/status",
 ], draw);
 // 页面退出或授权变化时先调用 stop()，再关闭旧连接。
 ```

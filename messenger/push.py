@@ -105,7 +105,7 @@ def registration(store, user, data):
 def scheduled(prefs, now):
     if "digest" not in prefs:
         return now
-    zone = ZoneInfo(prefs.get("digest_zone", "UTC"))
+    zone = ZoneInfo(prefs["digest_zone"])
     day = datetime.fromtimestamp(now, zone).date()
     # fold=0 picks the first repeated time and the pre-gap offset for
     # missing times (02:30 becomes 03:30 for a one-hour jump).

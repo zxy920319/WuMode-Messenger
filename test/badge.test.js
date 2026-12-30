@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import {EventEmitter} from "node:events";
 import {badgeSummary, watchBadge} from "../web/badge.js";
 
-const agent = "witchup/v1/agents/demo/status";
-const service = "witchup/v1/services/demo/status";
-const other = "witchup/v1/agents/second/status";
+const agent = "wumode/v1/agents/demo/status";
+const service = "wumode/v1/services/demo/status";
+const other = "wumode/v1/agents/second/status";
 const sample = (name,state,at=Date.now()) => ({
   version:1, display_name:name, state, observed_at:new Date(at).toISOString(), ttl_seconds:60,
 });
@@ -40,7 +40,7 @@ test("scoped subscriptions, expiry without traffic, reconnect, late grants and r
     callbacks.push(ack);
   };
   const emit=(path,state,at)=>client.emit("message",path,Buffer.from(JSON.stringify(sample("Tool",state,at))));
-  assert.throws(()=>watchBadge(client,["witchup/v1/agents/+/status"],()=>{}));
+  assert.throws(()=>watchBadge(client,["wumode/v1/agents/+/status"],()=>{}));
   const stop=watchBadge(client,[agent,service],v=>view=v);
   client.emit("connect");
   client.emit("close");

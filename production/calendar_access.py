@@ -20,12 +20,12 @@ cfg["users"]["owner"].append("private")
 cfg["desktop_audiences"] = {"owner": ["household", "private"]}
 cfg["credentials"][producer] = {
     "role": "producer",
-    "id": "witchup-hub",
+    "id": "wumode-hub",
     "audiences": ["household", "private"],
 }
 for route in cfg["routes"].values():
     assert route["audiences"] == ["household"]
-    route["sources"].append("witchup-hub")
+    route["sources"].append("wumode-hub")
 cfg["routes"]["phone"]["types"].append("waste-watch.collection.reminder")
 
 

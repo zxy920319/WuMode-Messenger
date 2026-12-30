@@ -63,7 +63,7 @@ Replace the example expiry with a future UTC instant when testing.
 
 ```json
 {
-  "version": 1, "source": "witchup-hub", "audience": "household",
+  "version": 1, "source": "wumode-hub", "audience": "household",
   "key": "calendar/waste/2030-01-03/evening", "revision": 1,
   "type": "waste-watch.collection.reminder", "priority": "normal",
   "title": "Collection tomorrow", "message": "Put out the green bin.",
@@ -84,7 +84,7 @@ Example settings for a user in London
 {
   "channels":["mirror","phone","ha"],
   "priorities":["normal","high"],
-  "sources":["witchup-hub"],
+  "sources":["wumode-hub"],
   "types":["waste-watch.collection.reminder"],
   "quiet":{"zone":"Europe/London","start":"22:00","end":"07:00","except_priorities":["high"]}
 }
@@ -142,4 +142,4 @@ On HTTPS, open Hub notifications → settings and enable this device. GET /v1/pu
 
 Notices may include project and ticket identifiers and a boolean result flag. Consecutive ticket.progress notices are silent externally unless explicitly routed. State accepts unread and snooze with choice in minutes (15, 60 or 1440, before expiry). A reminder never changes task acceptance. Preferences add inbox, projects (optional allowlist), muted (project IDs), events (type to channels, including inbox and push), and digest (optional minute of day for a daily push summary). Push always requires a device subscription. Quiet hours and grants are checked again at send. Expired and read alerts do not enter a summary. Reopening the browser after revocation requires a new subscription if the provider invalidated it.
 
-When digest is present, optional digest_zone names an IANA time zone for that local minute (0–1439). Omitting the zone preserves UTC scheduling. Changing either value reschedules queued pushes. Repeated times run at the first occurrence only. Missing times shift forward by the clock gap for that day. Quiet hours and grants still apply.
+When digest is present, required digest_zone names an IANA time zone for that local minute (0–1439). Changing either value reschedules queued pushes. Repeated times run at the first occurrence only. Missing times shift forward by the clock gap for that day. Quiet hours and grants still apply.

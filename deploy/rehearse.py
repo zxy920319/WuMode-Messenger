@@ -50,16 +50,16 @@ def setup(root, project):
     )
     shutil.copy(broker / "cert.pem", service / "ca.pem")
     (broker / "acl").write_text("""user messenger
-topic write witchup/v1/services/messenger/status
-topic write witchup/v1/users/+/notices
+topic write wumode/v1/services/messenger/status
+topic write wumode/v1/users/+/notices
 user rp5
-topic read witchup/v1/services/messenger/status
+topic read wumode/v1/services/messenger/status
 user alex
-topic read witchup/v1/users/alex/notices
-topic read witchup/v1/services/messenger/status
-topic read witchup/v1/agents/demo/status
+topic read wumode/v1/users/alex/notices
+topic read wumode/v1/services/messenger/status
+topic read wumode/v1/agents/demo/status
 user agent
-topic write witchup/v1/agents/demo/status
+topic write wumode/v1/agents/demo/status
 user legacy
 topic readwrite switchbot/test/status
 """)
@@ -159,7 +159,7 @@ def check(root, project, overlay):
             c.on_message = lambda client, data, msg: messages.put(
                 (user, msg.topic, json.loads(msg.payload))
             )
-            c.on_connect = lambda client, *_: client.subscribe("witchup/v1/#", qos=1)
+            c.on_connect = lambda client, *_: client.subscribe("wumode/v1/#", qos=1)
             target = (
                 int(compose("port", "broker", "9001").split(":")[-1]) if wss else port
             )
@@ -226,7 +226,7 @@ def check(root, project, overlay):
         assert not get("active")
         send = http_sender(url, "demo-hub")
         body = {
-            "source": "witchup-hub",
+            "source": "wumode-hub",
             "type": "agent.completed",
             "version": 1,
             "key": "job/1",

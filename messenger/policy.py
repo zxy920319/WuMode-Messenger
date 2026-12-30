@@ -123,10 +123,10 @@ def preferences(p):
             isinstance(channels, list)
             and all(c in CHANNELS | {"push", "inbox"} for c in channels)
         )
+    check(("digest" in p) == ("digest_zone" in p))
     if "digest" in p:
         check(type(p["digest"]) is int and 0 <= p["digest"] < 1440)
     if "digest_zone" in p:
-        check("digest" in p)
         string(p["digest_zone"])
         try:
             ZoneInfo(p["digest_zone"])

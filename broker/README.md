@@ -8,7 +8,7 @@ passwords are for this lab only. Never expose this configuration on a network.
 
 ## Topics
 
-The private owner gateway also uses `witchup/v1/users/{user}/board` for
+The private owner gateway also uses `wumode/v1/users/{user}/board` for
 coalesced invalidations after owner writes. Only the server subscribes. It
 forwards opaque cursors through an authorized change wait and the client
 reloads the HTTP snapshot. These signals never contain card text or positions.
@@ -18,16 +18,16 @@ Grant access to concrete IDs only. Use a new version prefix for breaking changes
 
 | Topic | Publisher → reader | Retain | Payload and recovery |
 | --- | --- | --- | --- |
-| `witchup/v1/projects/{project}/board/revision` | Hub → project members | No | Publish the move below after HTTP commit. Ignore old or duplicate revisions. Refetch on gaps and reconnect. |
-| `witchup/v1/projects/{project}/board/preview` | Hub → project members | No | `{"card":"demo"}` transient drag hint. Never persist or apply as a committed move. |
-| `witchup/v1/services/{service}/status` | Service monitor → operators | Yes | Latest health observation. |
-| `witchup/v1/agents/{agent}/status` | Agent monitor → operators | Yes | Latest activity observation, excluding task contents. |
-| `witchup/v1/users/{user}/notices` | Messenger → individual recipient | No | `{"seq":5,"id":"opaque","revision":2}`. Refetch active state and history. Per-recipient changes can share a source revision. |
+| `wumode/v1/projects/{project}/board/revision` | Hub → project members | No | Publish the move below after HTTP commit. Ignore old or duplicate revisions. Refetch on gaps and reconnect. |
+| `wumode/v1/projects/{project}/board/preview` | Hub → project members | No | `{"card":"demo"}` transient drag hint. Never persist or apply as a committed move. |
+| `wumode/v1/services/{service}/status` | Service monitor → operators | Yes | Latest health observation. |
+| `wumode/v1/agents/{agent}/status` | Agent monitor → operators | Yes | Latest activity observation, excluding task contents. |
+| `wumode/v1/users/{user}/notices` | Messenger → individual recipient | No | `{"seq":5,"id":"opaque","revision":2}`. Refetch active state and history. Per-recipient changes can share a source revision. |
 
 For example, the committed move on the alpha board has this exact shape.
 
 ```json
-{"version":1,"event_id":"move-42","project":"alpha","source":"witchup-hub",
+{"version":1,"event_id":"move-42","project":"alpha","source":"wumode-hub",
  "committed_at":"2026-12-15T12:00:00Z","card":"demo","column":"done","position":0,"revision":42}
 ```
 

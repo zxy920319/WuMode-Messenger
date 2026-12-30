@@ -13,21 +13,21 @@ assert set(cfg["users"]) == {"owner"}
 (producer,) = [
     p
     for p in cfg["credentials"].values()
-    if p["id"] == "witchup-hub" and p["role"] == "producer"
+    if p["id"] == "wumode-hub" and p["role"] == "producer"
 ]
 producer["board_user"] = "owner"
 cfg["gateway"] = True
 original = acl.read_text()
 assert original.splitlines() == [
     "user messenger",
-    "topic write witchup/v1/services/messenger/status",
-    "topic write witchup/v1/users/owner/notices",
+    "topic write wumode/v1/services/messenger/status",
+    "topic write wumode/v1/users/owner/notices",
 ]
 for path, data, uid in [
     (
         acl,
         original
-        + "topic read witchup/v1/users/owner/notices\ntopic readwrite witchup/v1/users/owner/board\n",
+        + "topic read wumode/v1/users/owner/notices\ntopic readwrite wumode/v1/users/owner/board\n",
         1883,
     ),
     (service, json.dumps(cfg), 10001),
