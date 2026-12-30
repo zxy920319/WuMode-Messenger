@@ -1,6 +1,30 @@
 # WuMode Messenger
 
-WuMode Messenger 是 WuMode 的共享消息服务，独立维护仓库、构建和部署。用户在 WuMode Hub 查看通知、设置偏好和响应提醒。WuMode Home 可以直接接入消息服务。
+让 Hub 和 Home 的通知在多台设备上保持一致。Messenger 记录每次投递、处理失败重试，并通过 MQTT 通知客户端刷新状态。
+
+[本地演示](#本地演示) · [服务接口](SERVICE.md) · [MQTT 主题](broker/README.md) · [部署与恢复](production/README.md)
+
+## 本地演示
+
+准备 Python 3.11+、Node.js 22+ 和 Docker Compose。在仓库根目录激活 Python 虚拟环境，然后运行以下命令。
+
+```sh
+python -m pip install -r requirements.txt
+npm ci
+python -m examples.demo
+```
+
+打开终端打印的本机地址体验示例。演示无需真实家庭设备凭据。
+
+## 验证消息链路
+
+```sh
+python -m unittest discover -s test
+npm test
+python broker/verify.py
+```
+
+浏览器测试、TLS 和部署演练的环境要求见[测试指南](SERVICE.md)。
 
 ## 职责与接口
 
@@ -24,3 +48,7 @@ WuMode Messenger 是 WuMode 的共享消息服务，独立维护仓库、构建�
 ## 早期规划
 
 [实施方案](IMPLEMENTATION.md) 和 [任务规划](PLAN.md) 保留 2026 年 12 月 15 日的设计背景。当前任务进度以 Hub 的 MESSENGER 看板为准。
+
+## 许可
+
+本版本的第一方作品采用 [MIT + No Capture License 1.1](LICENSE)（`LicenseRef-MITNC-1.1`），属于源码可用许可。第三方材料保留各自许可。历史版本以随附许可为准。
