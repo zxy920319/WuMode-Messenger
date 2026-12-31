@@ -1,12 +1,60 @@
 # WuMode Messenger
 
-让 Hub 和 Home 的通知在多台设备上保持一致。Messenger 记录每次投递、处理失败重试，并通过 MQTT 通知客户端刷新状态。
+**English** · [简体中文](README.zh-CN.md) · [Getting started](#getting-started) · [Website](https://wumode.com/)
 
-[本地演示](#本地演示) · [服务接口](SERVICE.md) · [MQTT 主题](broker/README.md) · [部署与恢复](production/README.md)
+**The communication layer of WuMode.**
 
-## 本地演示
+WuMode Messenger delivers notifications from Hub and Home and keeps their state in sync across devices. It records each delivery attempt, handles retries and signals connected clients when something changes.
 
-准备 Python 3.11+、Node.js 22+ 和 Docker Compose。在仓库根目录激活 Python 虚拟环境，然后运行以下命令。
+A reminder can reach a device before anyone acts on it. Messenger keeps delivery, the recipient’s response and the outcome reported by the originating service distinct, so you can tell what actually happened.
+
+## About WuMode
+
+**WuMode is a personal, model-independent AI operating environment.** Your knowledge, decisions, working methods, project history and ability to run tasks should stay with you when you change models, computers or conversations.
+
+### Intelligence beyond the model
+
+**The AI can change while your accumulated intelligence remains.** You can develop an idea with one agent, delegate work to another on your computer, review the result from your phone and save a lesson in Memory. Months later, a different model can pick up the work from the records you share.
+
+| Principle | Meaning |
+| --- | --- |
+| **Models are replaceable** | Change providers while keeping your work. |
+| **Roles persist** | The next agent can see its responsibilities and the criteria for success. |
+| **Skills are versioned** | Save, test and refine working methods over time. |
+| **Knowledge is shared within authorization** | Agents can reuse experience within the access you grant. |
+| **Decisions are auditable** | Trace a decision back to its reasons, evidence and consequences. |
+| **Autonomy is earned** | You decide what to delegate based on demonstrated performance. Agents cannot grant themselves more access. |
+
+### Headless operation
+
+WuMode is designed so authorized agents can discover capabilities, read context, act, track progress, recover from interruptions and verify results through supported APIs and command-line tools. Daily work should continue with the browser closed, without simulated clicks. You control access and can revoke it.
+
+## Core capabilities
+
+- **Notification routing.** Apply recipient and destination preferences to incoming notices.
+- **Delivery history.** Track attempts and retries for each destination.
+- **Device sync.** Use scoped MQTT signals to tell clients when to refresh their view.
+- **Recovery.** Reconcile pending work after a connection drops and check for duplicate deliveries.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Hub[WuMode Hub] --> API[Notification API]
+    Home[WuMode Home] --> API
+    API --> DB[(SQLite)]
+    DB --> Delivery[Delivery attempts]
+    API --> Broker[MQTT broker]
+    Broker --> Devices[Connected devices]
+```
+
+[Hub](https://github.com/zxy920319/WuMode-Hub/blob/main/api/README.md) owns the calendar, reminder rules, user sessions and notification settings. Home owns device actions and reports their results.
+
+The Python service stores notices and attempts in SQLite. An MQTT signal prompts a client to read the current state. When an interface changes, test the event producer and the receiver together.
+
+## Getting started
+
+Use Python 3.11+, Node.js 22+ and Docker Compose. Activate a Python virtual environment in the repository root, then start the demo.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -14,9 +62,7 @@ npm ci
 python -m examples.demo
 ```
 
-打开终端打印的本机地址体验示例。演示无需真实家庭设备凭据。
-
-## 验证消息链路
+Open the local address printed in the terminal. The demo runs without real home device credentials. Stop the demo before running the checks below.
 
 ```sh
 python -m unittest discover -s test
@@ -24,31 +70,26 @@ npm test
 python broker/verify.py
 ```
 
-浏览器测试、TLS 和部署演练的环境要求见[测试指南](SERVICE.md)。
+See the [service guide](SERVICE.md) for browser tests, TLS and deployment rehearsal requirements.
 
-## 职责与接口
+## WuMode Ecosystem
 
-| 组件 | 职责 |
-| --- | --- |
-| [WuMode Hub](https://github.com/zxy920319/WuMode-Hub/blob/main/api/README.md) | 管理用户会话、日历和提醒规则，提供通知中心与设置页面 |
-| WuMode Messenger | 维护 MQTT Broker、通知状态、投递重试和跨设备同步，按偏好分发通知 |
-| WuMode Home | 提供家庭事件和设备状态，执行设备操作并反馈结果 |
+![Hub coordinates work across Deck, Client, Memory and Messenger](assets/wumode-ecosystem.svg)
 
-界面、日历和登录问题由 Hub 维护。消息去重、投递、Broker 和重连问题由 Messenger 维护。跨服务改动需要同时验证调用方和接收方。
+| Component | Role | Responsibility |
+| --- | --- | --- |
+| [WuMode Hub](https://github.com/zxy920319/WuMode-Hub) | Coordination | Track projects, requirements, decisions and delivery evidence. |
+| [WuMode Deck](https://github.com/zxy920319/WuMode-Deck) | Execution | Connect computers, local resources and AI agents. |
+| [WuMode Client](https://github.com/zxy920319/WuMode-Cli) | Integration | Give agents a command-line interface and official Skills. |
+| WuMode Memory | Knowledge | Preserve knowledge, experience and working methods. |
+| **WuMode Messenger** | Communication | Deliver notifications and synchronize device state. |
 
-## 开发与运维
+---
 
-- [服务接口与本地测试](SERVICE.md)
-- [本地 MQTT 实验与主题登记表](broker/README.md)
-- [1.28 英寸只读圆屏示例与硬件交接](examples/badge.md)
-- [RP4 部署与恢复](production/README.md)
+**Documentation** · [Service API](SERVICE.md) · [MQTT topics and local lab](broker/README.md) · [Read-only display example](examples/badge.md) · [RP4 deployment and recovery](production/README.md)
 
-仓库由 Witchup-Messenger 更名为 WuMode-Messenger。RP4 继续使用原有部署目录、Compose 项目名、镜像、卷、网络别名、MQTT 主题和客户端标识。更名无需重建容器或重跑初始化脚本。每个发送端只保留一个活跃写入者。
+**Operations.** Existing RP4 installations keep their deployment directories, Compose project, volumes, images, network aliases, MQTT topics and client IDs after the repository rename. Avoid reinitializing a working installation. Keep one active writer per sender.
 
-## 早期规划
+**Design history** · [Implementation notes](IMPLEMENTATION.md) · [Original plan](PLAN.md)
 
-[实施方案](IMPLEMENTATION.md) 和 [任务规划](PLAN.md) 保留 2026 年 12 月 15 日的设计背景。当前任务进度以 Hub 的 MESSENGER 看板为准。
-
-## 许可
-
-本版本的第一方作品采用 [MIT + No Capture License 1.1](LICENSE)（`LicenseRef-MITNC-1.1`），属于源码可用许可。第三方材料保留各自许可。历史版本以随附许可为准。
+First-party work in this version is available under the [MIT + No Capture License 1.1](LICENSE) (`LicenseRef-MITNC-1.1`), a source-available license. Third-party materials retain their own licenses. For earlier versions, see the license shipped with that version.
